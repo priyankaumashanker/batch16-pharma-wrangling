@@ -21,6 +21,7 @@
 # Step 8 : Replace the table data in a single transaction.
 # Step 9 : Validate the row counts in the tables.
 
+
 # Standard library: settings file, logging, exit codes, timing and file paths.
 import configparser
 import logging
@@ -36,6 +37,9 @@ from sqlalchemy import URL, create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 
+##############################################################################
+# PART A : Configuration, Logging and Schema Setup
+##############################################################################
 # ---------- Paths and constants ----------
 # Paths are built from this file's location, so the script runs from any folder.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -168,6 +172,9 @@ def init_schema(engine: Engine, sql_file: Path) -> None:
                 conn.execute(text(statement))
 
 
+##############################################################################
+# PART B : Standardization, Deduplication and Quarantine
+##############################################################################
 # ---------- Ingestion and cleaning ----------
 def standardize(df: pd.DataFrame, upper_cols: tuple[str, ...]) -> pd.DataFrame:
     """Trim all values, turn blanks into NaN, upper-case the given columns."""
@@ -252,6 +259,9 @@ def quarantine_split(
     return valid, rejected
 
 
+##############################################################################
+# PART C : Enrichment and Business Rule Transformations
+##############################################################################
 # ---------- Date handling ----------
 def parse_dates(raw: pd.Series) -> pd.Series:
     """Parse YYYY-MM-DD and DD/MM/YYYY explicitly.
@@ -337,6 +347,9 @@ def transform(
     return df[columns].sort_values("order_id")
 
 
+##############################################################################
+# PART D : Territory Rollup Aggregation
+##############################################################################
 # ---------- Territory rollup ----------
 def summarize(sales: pd.DataFrame) -> pd.DataFrame:
     # Helper columns so delivered orders and cold-chain vials can be summed.
@@ -359,6 +372,9 @@ def summarize(sales: pd.DataFrame) -> pd.DataFrame:
     return summary
 
 
+##############################################################################
+# PART E : Idempotent Persistence and Validation
+##############################################################################
 # ---------- Loading into the database ----------
 def persist(engine: Engine, frames: dict[str, pd.DataFrame]) -> None:
     """Replace the contents of all target tables in a single transaction."""
@@ -388,9 +404,13 @@ def validate_load(engine: Engine, frames: dict[str, pd.DataFrame]) -> None:
             logger.info("%s: %d rows", table, count)
 
 
+##############################################################################
+# MAIN PIPELINE : Runs Parts A to E in order
+##############################################################################
 # ---------- Pipeline ----------
 def run(log_file: Path) -> None:
     """Run every step in order."""
+    # ----- Part A -----
     with step(1, "Reading the configuration and setting up logging"):
         logger.info("Logging set up. Log folder: %s", log_file.parent)
         config = load_config()
@@ -402,6 +422,7 @@ def run(log_file: Path) -> None:
     with step(3, "Creating tables"):
         init_schema(engine, PROJECT_ROOT / paths["sql_init_file"])
 
+    # ----- Part B -----
     with step(4, "Reading the CSV files"):
         orders, adjustments, pricing = read_sources(PROJECT_ROOT / paths["incoming_dir"])
 
@@ -416,12 +437,15 @@ def run(log_file: Path) -> None:
             len(deduped), len(valid), len(rejected),
         )
 
+    # ----- Part C -----
     with step(6, "Applying business rules"):
         sales = transform(valid, adjustments, pricing, config["business_rules"])
 
+    # ----- Part D -----
     with step(7, "Building territory summary"):
         summary = summarize(sales)
 
+    # ----- Part E -----
     # Pair each table name with the data that goes into it.
     frames = {
         "wrangled_specialty_sales": sales,
