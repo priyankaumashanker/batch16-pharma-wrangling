@@ -1,4 +1,0 @@
-pandas>=2.0
-numpy
-SQLAlchemy>=2.0
-psycopg2-binary
