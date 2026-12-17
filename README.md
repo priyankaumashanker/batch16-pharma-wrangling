@@ -48,3 +48,8 @@ Then open a pull request into `main` and request review from the mentor.
 - Loaded: 4 sales rows, 3 quarantine rows, 3 territory rows, matching Section 3
 - Note: dates are parsed with two explicit formats, because `format='mixed', dayfirst=True`
   reads 2026-12-01 as 12 January
+
+## Logs
+
+Each run writes `logs/wrangle_pharma_sales_<timestamp>.log`, recording every step,
+warnings for quarantined or excluded records, and the warning and error totals.
